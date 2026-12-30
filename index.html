@@ -1801,12 +1801,14 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
       setTimeout(() => ses_(190 + i * 70, yon, 0.35 + i * 0.18, 0.09), ms);
     });
     iste(
-      `${dk}. dakika. Bire bir çalım! Rakip ${yonYazi} üzerine hamle yapıyor! Ters yöne çalım at.`,
+      yon === 0
+        ? `${dk}. dakika. Bire bir çalım! Rakip önden üzerine hamle yapıyor! İstediğin yöne çalım at.`
+        : `${dk}. dakika. Bire bir çalım! Rakip ${yonYazi} üzerine hamle yapıyor! Ters yöne çalım at.`,
       h => {
         const dogru =
           (yon < 0 && h.tip === 'yan' && h.x > 0) ||
           (yon > 0 && h.tip === 'yan' && h.x < 0) ||
-          (yon === 0 && (h.tip === 'yukari' || h.tip === 'asagi'));
+          (yon === 0 && (h.tip === 'yan' || h.tip === 'yukari' || h.tip === 'asagi'));
         if (dogru || sans(o.calim || 50, 15)) {
           calimSesi();
           o.calim = Math.min(95, (o.calim || 50) + 1);
@@ -4268,6 +4270,10 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
         const dy = e.clientY - startY;
         if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 35) {
           canli.don(dx < 0 ? -1 : 1);
+          return;
+        }
+        if (dy > 35 && Math.abs(dy) > Math.abs(dx)) {
+          canli.don(0);
           return;
         }
         if (dy < -25 || Math.hypot(dx, dy) < 28) {
