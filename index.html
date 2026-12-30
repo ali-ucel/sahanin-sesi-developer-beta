@@ -522,9 +522,22 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
     } catch(e) {}
   }
 
+  function titresim(kalip) {
+    if (mobilCihaz && navigator && navigator.vibrate) {
+      try { navigator.vibrate(kalip); } catch(e) {}
+    }
+  }
+
+  function ciftBipCal() {
+    gurultuYukle();
+    ton(300, 300, 0.08, 0.38, 'sine');
+    setTimeout(() => { if (kay) ton(1280, 1280, 0.08, 0.38, 'sine'); }, 5);
+  }
+
   /* Açık Kaynak + Özel WAV Düdükler */
   function dudukCal(tur) {
     gurultuYukle();
+    titresim(40);
     const ad = tur === 'basla' ? 'duduk_basla'
              : tur === 'yari'  ? 'duduk_yari'
              : tur === 'faul'  ? 'duduk_faul'
@@ -541,6 +554,7 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
   /* Kart Çıkarma Sesi (Gerçek CC0 kart çekme & gösterme kaydı) */
   function kartSesi(tip) {
     gurultuYukle();
+    titresim(tip === 'kirmizi' ? [80, 40, 80] : 45);
     calTampon('kart_cek', 0.9, 1.0, 0);
     setTimeout(() => calTampon('kart', 0.95, tip === 'kirmizi' ? 0.85 : 1.05, 0), 140);
     if (tip === 'kirmizi') {
@@ -581,6 +595,7 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
   /* Kullanıcının düzenlediği Yıldız Yolu çalım atma sesi */
   const calimSesiOnceki = typeof calimSesi === 'function' ? calimSesi : null;
   calimSesi = function() {
+    titresim(30);
     if (calTampon('calim_yildiz', 1.35, 1.0, 0)) return;
     calimSesiOnceki && calimSesiOnceki();
   };
@@ -608,6 +623,7 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
 
   function agSesi(net) {
     vurus();
+    titresim([90, 45, 130]);
     setTimeout(() => {
       if (tampon.file) {
         calTampon('file', net ? 1.45 : 1.25, 1.0, 0);
@@ -1089,6 +1105,7 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
       t = t + ozelGolAnonsu(t);
     }
     if (kay && mac && !mac.hakemModu && /GO+L|GOL!|ağları sarstı|gol attı/i.test(t)) {
+      titresim([90, 45, 130]);
       if (/ağları sarstı|gol attı/i.test(t)) {
         yediGolSesi();
       }
@@ -1377,25 +1394,66 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
     pasVerOnceki(ad, ek + (sonDakika ? 16 : -8), b, kz);
   };
 
-  /* Pas alırken topun geliş ve kontrol sesini arttır + Aşağı ok ile gelişine vuruş */
-  const gelenPasOnceki = gelenPas;
+  /* Pas alırken top önüne gelince 1 sn içinde 5ms aralıklarla kalın+ince 2 beep + dokun veya aşağı kaydırarak gelişine vuruş */
   gelenPas = function(devam) {
-    vurusGucCarpan = 1.75;
-    gelenPasOnceki(function() {
-      vurusGucCarpan = 1.0;
-      devam && devam();
+    const yan = mv() === 'sag' ? -1 : mv() === 'sol' ? 1 : (r(2) ? 1 : -1);
+    const T = 1650;
+    const pencereMs = 1000;
+    let t = -2200, oldu = false, sonSes = 0, sonBip = -999, bipSay = 0;
+    const metin = mobilCihaz
+      ? 'Pas geliyor! Bip sesinde dokun, gelişine vuruş için aşağı kaydır.'
+      : 'Pas geliyor! Bip sesinde boşluğa bas, gelişine vuruş için aşağı oka bas.';
+    basla_(metin, {
+      tik(ms) {
+        t += ms;
+        if (t < 0 || oldu) return;
+        if (t < T) {
+          if (t - sonSes >= Math.max(70, 240 - t / 8)) {
+            sonSes = t;
+            const y = Math.min(1, t / T);
+            ses_(150 + y * 130, yan * (1 - y), 0.16 + y * 0.55, 0.06);
+          }
+          return;
+        }
+        if (t <= T + pencereMs) {
+          if (bipSay === 0 || (t - sonBip >= 280 && bipSay < 4)) {
+            sonBip = t;
+            bipSay++;
+            ciftBipCal();
+          }
+          return;
+        }
+        if (!oldu) {
+          oldu = true;
+          this.son('Pası kaçırdın.', -0.3);
+        }
+      },
+      dokun() {
+        if (oldu || t < 0) return;
+        oldu = true;
+        if (t < T) return this.son('Erken dokundun, pası kaçırdın.', -0.3);
+        vurus(1.75);
+        o.pas = Math.min(95, o.pas + 0.5);
+        this.son('Topu güzel kontrol ettin.', 0.2, devam);
+      },
+      oynat() {},
+      birak() {}
     });
     if (kay && canli) {
       const c = canli;
-      // c.tur = 'dokun' olarak kalmalı ki orijinal Boşluk (Space) tuşu çalışsın!
       c.gelenPas = true;
       c.gelisVurus = () => {
-        if (!canli || canli !== c) return;
+        if (!canli || canli !== c || oldu) return;
+        if (t < T) {
+          oldu = true;
+          c.son('Erken vurdun, pası kaçırdın.', -0.3);
+          return;
+        }
+        oldu = true;
         clearInterval(c.id);
         canli = null;
-        vurus(1.6);
-        vurusGucCarpan = 1.0;
-        eskiVur('Gelişine vuruş', 8);
+        vurus(1.75);
+        eskiVur('Gelişine vuruş', 12);
       };
     }
   };
@@ -1770,6 +1828,73 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
     );
   }
 
+  function ortaGelisPozisyonu(dk, kornerMi) {
+    const yan = r(2) ? 1 : -1;
+    const T = 1650;
+    const pencereMs = 1000;
+    let t = -2300, oldu = false, sonSes = 0, sonBip = -999, bipSay = 0;
+    const basMetin = kornerMi
+      ? `${dk}. dakika. Köşe vuruşu! Orta ceza sahasına geliyor,`
+      : `${dk}. dakika. Ceza sahasına orta geliyor,`;
+    const tusMetin = mobilCihaz
+      ? 'bip sesinde dokun kafa, çift dokun rövaşata, yukarı kaydır vole!'
+      : 'bip sesinde boşluk kafa, F rövaşata, ok tuşu vole!';
+    basla_(`${basMetin} ${tusMetin}`, {
+      tik(ms) {
+        t += ms;
+        if (t < 0 || oldu) return;
+        if (t < T) {
+          if (t - sonSes >= Math.max(70, 240 - t / 8)) {
+            sonSes = t;
+            const y = Math.min(1, t / T);
+            ses_(180 + y * 150, yan * (1 - y), 0.16 + y * 0.55, 0.06);
+          }
+          return;
+        }
+        if (t <= T + pencereMs) {
+          if (bipSay === 0 || (t - sonBip >= 280 && bipSay < 4)) {
+            sonBip = t;
+            bipSay++;
+            ciftBipCal();
+          }
+          return;
+        }
+        if (!oldu) {
+          oldu = true;
+          this.son('Ortada topa yetişemedin, savunma uzaklaştırdı.', -0.2);
+        }
+      },
+      dokun() {
+        canli && canli.ortaVurus && canli.ortaVurus('kafa');
+      },
+      oynat() {},
+      birak() {}
+    });
+    if (kay && canli) {
+      const c = canli;
+      c.ortaGelis = true;
+      c.ortaVurus = (tur) => {
+        if (!canli || canli !== c || oldu) return;
+        oldu = true;
+        if (t < T) {
+          c.son('Erken hamle, ortayı kaçırdın.', -0.2);
+          return;
+        }
+        clearInterval(c.id);
+        canli = null;
+        vurus(1.5);
+        cosku(0.85, 1.8);
+        if (tur === 'rovasata') eskiVur(kornerMi ? 'Kornerden rövaşata' : 'Rövaşata', -8);
+        else if (tur === 'vole') eskiVur(kornerMi ? 'Kornerden vole' : 'Vole', 8);
+        else eskiVur(kornerMi ? 'Kornerden kafa' : 'Kafa vuruşu', 18);
+      };
+    }
+  }
+
+  hava = function(dk) {
+    ortaGelisPozisyonu(dk, false);
+  };
+
   function kornerPozisyonu(dk) {
     // Arasıra korneri biz kullanalım: takım arkadaşını hedefleyip Boşluk ile ortayı aç
     if (Math.random() < 0.45) {
@@ -1777,18 +1902,7 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
       pasRadarBaslat(dk, 2, true, false);
       return;
     }
-    bip(r(2) ? 1 : -1);
-    iste(
-      `${dk}. dakika. Köşe vuruşu (Korner)! Top ceza sahasına kavisle geliyor, bip sesinde vur.`,
-      h => {
-        vurus();
-        cosku(0.8, 1.5);
-        if (h.tip === 'dokun') eskiVur('Kornerden kafa', 16);
-        else if (h.tip === 'cift') eskiVur('Kornerden rövaşata', -12);
-        else eskiVur('Kornerden vole', 6);
-      },
-      () => sonuc('Kornerde topa yetişemedin, savunma uzaklaştırdı.', -0.2)
-    );
+    ortaGelisPozisyonu(dk, true);
   }
 
   /* --- Yıldız Yolu Tarzı Stereo Çalım Pozisyonu --- */
@@ -3864,6 +3978,25 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
       return;
     }
 
+    // Orta/Korner gelişi canlı anında Boşluk (kafa), F (rövaşata), Oklar (vole)
+    if (kay && canli && canli.ortaGelis && !e.repeat) {
+      if (k === ' ') {
+        e.stopImmediatePropagation(); e.preventDefault();
+        canli.ortaVurus && canli.ortaVurus('kafa');
+        return;
+      }
+      if (h === 'f') {
+        e.stopImmediatePropagation(); e.preventDefault();
+        canli.ortaVurus && canli.ortaVurus('rovasata');
+        return;
+      }
+      if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight') {
+        e.stopImmediatePropagation(); e.preventDefault();
+        canli.ortaVurus && canli.ortaVurus('vole');
+        return;
+      }
+    }
+
     // Pas hedefleme radarı (Takım arkadaşları + "Rakip") — Yalnızca Boşluk ile pas atılır, Enter yok!
     if (kay && pasRadar) {
       const adim = e.shiftKey ? 120 : 65;
@@ -4262,6 +4395,30 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
         if (pasRadar.aktifMi() && (startY - e.clientY > 45 || Math.abs(startY - e.clientY) < 20)) {
           pasRadar.pasAt();
         }
+        return;
+      }
+      // Pas geliyor anında telefonda: aşağı kaydırma -> gelişine vuruş, tek dokunma -> pası kontrol et
+      if (kay && canli && canli.gelenPas && e.isPrimary) {
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (dy > 35 && Math.abs(dy) > Math.abs(dx)) {
+          canli.gelisVurus && canli.gelisVurus();
+          return;
+        }
+        if (Math.hypot(dx, dy) < 30) {
+          canli.dokun && canli.dokun();
+          return;
+        }
+      }
+      // Orta / korner gelişinde telefonda: kaydır -> vole, çift dokun -> rövaşata, tek dokun -> kafa
+      if (kay && canli && canli.ortaGelis && e.isPrimary) {
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.hypot(dx, dy) >= 35) {
+          canli.ortaVurus && canli.ortaVurus('vole');
+          return;
+        }
+        if (up0) up0(e);
         return;
       }
       // Kaleye sürüşte telefon dokunmatik hareketleri: yukarı kaydır/dokun ilerle, sağ/sol kaydır dön veya çalım at
