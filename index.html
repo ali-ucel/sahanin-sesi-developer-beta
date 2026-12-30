@@ -530,8 +530,8 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
 
   function ciftBipCal() {
     gurultuYukle();
-    ton(300, 300, 0.08, 0.38, 'sine');
-    setTimeout(() => { if (kay) ton(1280, 1280, 0.08, 0.38, 'sine'); }, 5);
+    ton(300, 300, 0.09, 0.38, 'sine');
+    setTimeout(() => { if (kay) ton(1280, 1280, 0.09, 0.38, 'sine'); }, 500);
   }
 
   /* Açık Kaynak + Özel WAV Düdükler */
@@ -1416,7 +1416,7 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
           return;
         }
         if (t <= T + pencereMs) {
-          if (bipSay === 0 || (t - sonBip >= 280 && bipSay < 4)) {
+          if (bipSay === 0) {
             sonBip = t;
             bipSay++;
             ciftBipCal();
@@ -1852,7 +1852,7 @@ $('bas').textContent='Oyunu başlat (Enter)';$('bas').focus();
           return;
         }
         if (t <= T + pencereMs) {
-          if (bipSay === 0 || (t - sonBip >= 280 && bipSay < 4)) {
+          if (bipSay === 0) {
             sonBip = t;
             bipSay++;
             ciftBipCal();
